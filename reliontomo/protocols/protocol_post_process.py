@@ -195,7 +195,7 @@ class ProtRelionPostProcess(ProtRelionTomoBase):
         # Sharpening
         if self.mtf.get():
             cmd += '--mtf %s ' % self.mtf.get()
-            cmd += '--mtf_angpix %.2f' % self.origDetectorPixSize.get()
+            cmd += '--mtf_angpix %.2f ' % self.origDetectorPixSize.get()
         if self.estimateBFactor.get():
             cmd += '--auto_bfac --autob_lowres %.2f ' % self.lowestResBFit.get()
         if self.useOwnBFactor.get():

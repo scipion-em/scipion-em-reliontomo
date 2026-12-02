@@ -65,6 +65,7 @@ class ProtRelion5ReconstructParticle(ProtRelion5ExtractSubtomoAndRecParticleBase
                            'omitted, the reconstruction will use a heuristic to prevent divisions by excessively '
                            'small numbers. Please note that using a low (even though realistic) SNR might wash out the '
                            'higher frequencies, which could make the map unsuitable to be used for further refinement.')
+        self._insertMemoryLimitParam(form)
         self._defineExtraParams(form)
 
     # -------------------------- INSERT steps functions -----------------------
@@ -75,14 +76,8 @@ class ProtRelion5ReconstructParticle(ProtRelion5ExtractSubtomoAndRecParticleBase
 
     # -------------------------- STEPS functions ------------------------------
     def relionReconstructParticle(self):
-        cmd = self._genRecParticleCmd()
-        try:
-            Plugin.runRelionTomo(self, 'relion_tomo_reconstruct_particle_mpi', cmd,
-                                 numberOfMpi=self.numberOfMpi.get())
-        except:
-            # The --mem argument should also be set using around 80-90% to keep a safety margin
-            Plugin.runRelionTomo(self, 'relion_tomo_reconstruct_particle_mpi', cmd + '--mem 50 ',
-                                 numberOfMpi=self.numberOfMpi.get())
+        Plugin.runRelionTomo(self, 'relion_tomo_reconstruct_particle_mpi', self._genRecParticleCmd(),
+                             numberOfMpi=self.numberOfMpi.get())
 
     def createOutputStep(self):
         inParticles = self.inReParticles.get()
@@ -125,7 +120,8 @@ class ProtRelion5ReconstructParticle(ProtRelion5ExtractSubtomoAndRecParticleBase
             #        the --j_out option should be preferred. The product of --j_out and --j_in should not exceed the
             #        number of CPU cores available.
             f'--j_out {self.binThreads.get()}',
-            '--j_in 1'
+            '--j_in 1',
+            self._genMemoryLimitCmd()
         ]
         if self.snrWiener.get() > 0:
             cmd.append(f'--SNR {self.snrWiener.get():.2f}')

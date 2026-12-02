@@ -31,7 +31,9 @@ from pwem.objects import Volume, FSC
 from pwem.protocols import EMProtocol
 from pyworkflow import BETA, PROD
 from pyworkflow.object import Pointer
-from pyworkflow.protocol import PointerParam, StringParam, IntParam
+import psutil
+
+from pyworkflow.protocol import PointerParam, StringParam, IntParam, FloatParam
 from pyworkflow.utils import Message, createLink
 from reliontomo import Plugin
 from reliontomo.constants import IN_PARTICLES_STAR, POSTPROCESS_DIR, OPTIMISATION_SET_STAR, PSUBTOMOS_SQLITE, \
@@ -41,6 +43,8 @@ from reliontomo.objects import RelionSetOfPseudoSubtomograms
 from tomo.objects import SetOfCoordinates3D
 
 IS_RELION_50 = Plugin.isRe50()
+# Share of the free memory an automatic memory limit leaves to Relion, keeping a safety margin
+AUTO_MEMORY_FRACTION = 0.85
 
 
 class ProtRelionTomoBase(EMProtocol):
@@ -81,6 +85,17 @@ class ProtRelionTomoBase(EMProtocol):
                            'Scipion threads.')
 
     @staticmethod
+    def _insertMemoryLimitParam(form):
+        form.addParam('memoryLimit', FloatParam,
+                      label='Memory limit per MPI (GB)',
+                      default=0,
+                      help='Approximate maximum memory, in GB, each MPI process may use for the reconstruction. Relion '
+                           'reduces the threads that compute partial reconstructions in parallel to keep below it. '
+                           'With 0 it is set at launch time to %d%% of the free memory of the machine divided by the '
+                           'number of MPI. Beware each MPI process also loads its own copy of the data, so on a single '
+                           'machine fewer MPI and more Relion threads use less memory.' % (AUTO_MEMORY_FRACTION * 100))
+
+    @staticmethod
     def _defineExtraParams(form, addAdditionalSection=True):
         if addAdditionalSection:
             form.addSection(label='Additional')
@@ -96,6 +111,14 @@ class ProtRelionTomoBase(EMProtocol):
         Pointer, RelionSetOfPseudoSubtomograms, SetOfCoordinates3D]:
         reParticlesPointer = self.inReParticles
         return reParticlesPointer if returnPointer else reParticlesPointer.get()
+
+    def _genMemoryLimitCmd(self):
+        """The --mem option: the limit given in the form or, with none, a share of the free memory per MPI."""
+        memoryLimit = self.memoryLimit.get()
+        if not memoryLimit or memoryLimit <= 0:
+            freeGb = psutil.virtual_memory().available / 1024 ** 3
+            memoryLimit = AUTO_MEMORY_FRACTION * freeGb / max(self.numberOfMpi.get(), 1)
+        return '--mem %.1f' % max(memoryLimit, 1.0)
 
     def getOutStarFileName(self):
         return self._getExtraPath(IN_PARTICLES_STAR)
@@ -204,7 +227,8 @@ class ProtRelionTomoBase(EMProtocol):
         return ' ' + self.extraParams.get() if self.extraParams.get() else ''
 
     def isInputSetOf3dCoords(self):
-        return True if type(self.getInputParticles()) is SetOfCoordinates3D else False
+        # isinstance, not the exact class: a Set may be a subclass of its native one (e.g. stored in a database)
+        return isinstance(self.getInputParticles(), SetOfCoordinates3D)
 
     # -------------------------- INFO functions -------------------------------
     def _validate(self):

@@ -173,7 +173,7 @@ class Writer(WriterTomo):
                                    pSubtomo.getCoordinate3D().getGroupId(),   # _sciGroupId #18
                                    ]
 
-                rowsValues += [pSubtomo.getReParticleName(),  # _rlnTomoParticleName #18
+                rowsValues += [pSubtomo.getRelionParticleName(),  # _rlnTomoParticleName #18
                                pSubtomo.getOpticsGroupId(),  # _rlnOpticsGroup #19
                                pSubtomoFile,  # _rlnImageName #20
                                pSubtomoCtfFile]  # _rlnCtfImage #21
@@ -379,7 +379,10 @@ class Reader(ReaderTomo):
             logger.info(yellowStr('The star file contains coordinates that belong to tomograms not present '
                             'in the introduced set of tomograms: %s' % nonMatchingTomoIds))
 
-    def starFile2PseudoSubtomograms(self, outputSet):
+    def starFile2PseudoSubtomograms(self, outputSet, calculateWarpCoords=False, coordFactor=1):
+        # Same call as the RELION 5 reader: readSetOfPseudoSubtomograms gives both readers these arguments
+        if calculateWarpCoords:
+            raise NotImplementedError('Warp coordinates of particles are only computed with RELION 5.')
         sRate = outputSet.getSamplingRate()
         listOfFilesToFixVolume = []
         for counter, row in enumerate(self.dataTable):

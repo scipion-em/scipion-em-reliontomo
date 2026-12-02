@@ -157,7 +157,9 @@ class ProtRelionPerParticlePerTiltBase(ProtRelionTomoBase):
         trajectories = inPSubtomos.getTrajectoriesStar()
         postProcess = self._getPostProcessStar()
         half1, half2 = inVolume.getHalfMaps().split(',')
-        cmd = '--p %s ' % inPSubtomos.getParticlesStar()
+        # The particles of the input Set, as convertInputStep wrote them: a subset keeps only its own particles,
+        # while the star of the Set still lists every particle it was made from
+        cmd = '--p %s ' % self.getOutStarFileName()
         cmd += '--t %s ' % inPSubtomos.getTomogramsStar()
         cmd += '--o %s ' % self._getExtraPath()
         if trajectories:
