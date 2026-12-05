@@ -179,7 +179,7 @@ class TestRelion5RefineCycleBase(TestBaseCentralizedLayer):
                             croppedBoxSize=None,
                             gen2dParticles=False,
                             genProjCoords=False):
-        extractMsg = 'Extract' if type(inParticles) is SetOfCoordinates3D else 'Re-extract'
+        extractMsg = 'Extract' if isinstance(inParticles, SetOfCoordinates3D) else 'Re-extract'
         partTypeMsg = '2D' if gen2dParticles else '3D'
         print(magentaStr(f"\n==> {extractMsg}ing the particles from the tilt-series:\n"
                          f"\t- Particles type selected: {partTypeMsg}"))

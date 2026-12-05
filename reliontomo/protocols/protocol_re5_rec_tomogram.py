@@ -216,7 +216,7 @@ class ProtRelion5TomoReconstruct(ProtRelionTomoBase):
             f'--j {self.binThreads.get()}'
         ]
         if self.genEvenOddTomos.get():
-            cmd.append('----generate_split_tomograms')
+            cmd.append('--generate_split_tomograms')
         if self.recTomoMode.get() == SINGLE_TOMO:
             cmd.append(f'--tn {self.tomoId.get()}')
         if self.doCtfCorrection.get():

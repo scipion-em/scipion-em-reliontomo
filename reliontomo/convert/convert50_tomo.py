@@ -976,19 +976,65 @@ class Reader(ReaderTomo):
             logger.info(yellowStr('The star file contains coordinates that belong to tomograms not present '
                                   'in the introduced set of tomograms: %s' % nonMatchingTomoIds))
 
+    def _warpPositionsOfRows(self, coordSet) -> List[tuple]:
+        """The bottom-left position of the input coordinate each particle row was made from.
+
+        The rows keep the Scipion position and tomogram of their coordinate (see coords2Star): that identity pairs
+        them, whatever order Relion or the Set give. A star without those columns is paired tomogram by tomogram, in
+        the order coords2Star writes each tomogram's coordinates. A row without its coordinate is an error: taking
+        any other would give the particle someone else's position.
+
+        The coordinates are read with iterCoordinates, which links each one to its tomogram (its origin needs it),
+        and only their values are kept: an iteration may hand over the same object for every row.
+        """
+        rows = list(self.dataTable)
+        byTomo: Dict[str, List[tuple]] = {}
+        for coord in coordSet.iterCoordinates():
+            scipionPosition = (coord.getX(SCIPION), coord.getY(SCIPION), coord.getZ(SCIPION))
+            bottomLeft = (coord.getX(BOTTOM_LEFT_CORNER), coord.getY(BOTTOM_LEFT_CORNER),
+                          coord.getZ(BOTTOM_LEFT_CORNER))
+            byTomo.setdefault(coord.getTomoId(), []).append((scipionPosition, bottomLeft))
+
+        if all(row.get(SCIPION_COORD_X) is not None for row in rows):
+            byPosition: Dict[tuple, List[tuple]] = {}
+            for tomoId, coords in byTomo.items():
+                for scipionPosition, bottomLeft in coords:
+                    byPosition.setdefault(_positionKey(tomoId, *scipionPosition), []).append(bottomLeft)
+            paired = []
+            for row in rows:
+                key = _positionKey(row.get(RLN_TOMONAME), row.get(SCIPION_COORD_X), row.get(SCIPION_COORD_Y),
+                                   row.get(SCIPION_COORD_Z))
+                candidates = byPosition.get(key)
+                if not candidates:
+                    raise RuntimeError('The particle of tomogram %s at %s has no input coordinate there: its Warp '
+                                       'coordinates cannot be known.' % (key[0], key[1:]))
+                # Coordinates at the same position give the same Warp coordinates: any of them is right
+                paired.append(candidates.pop(0) if len(candidates) > 1 else candidates[0])
+            return paired
+
+        rowsByTomo: Dict[str, int] = {}
+        for row in rows:
+            rowsByTomo[row.get(RLN_TOMONAME)] = rowsByTomo.get(row.get(RLN_TOMONAME), 0) + 1
+        for tomoId, nRows in rowsByTomo.items():
+            if nRows != len(byTomo.get(tomoId, [])):
+                raise RuntimeError('Tomogram %s has %d particles but %d input coordinates: they cannot be paired.'
+                                   % (tomoId, nRows, len(byTomo.get(tomoId, []))))
+        nextOfTomo = {tomoId: iter(coords) for tomoId, coords in byTomo.items()}
+        return [next(nextOfTomo[row.get(RLN_TOMONAME)])[1] for row in rows]
+
     def starFile2PseudoSubtomograms(self, outputSet: RelionSetOfPseudoSubtomograms,
                                     calculateWarpCoords=False,
                                     coordFactor=1):
         sRate = outputSet.getSamplingRate()
-        coordSet = outputSet.getCoordinates3D()
+        # Every row is a particle Relion gave back: none is left out, and each keeps its own coordinate
+        warpPositions = self._warpPositionsOfRows(outputSet.getCoordinates3D()) if calculateWarpCoords \
+            else [None] * self.dataTable.size()
         counter = 0
-        for row, coord in zip(self.dataTable, coordSet):
+        for row, warpPosition in zip(self.dataTable, warpPositions):
             t = Transform()
             particleFile = row.get(RLN_IMAGENAME, None)
             if calculateWarpCoords:
-                coordX = coord.getX(BOTTOM_LEFT_CORNER) * coordFactor
-                coordY = coord.getY(BOTTOM_LEFT_CORNER) * coordFactor
-                coordZ = coord.getZ(BOTTOM_LEFT_CORNER) * coordFactor
+                coordX, coordY, coordZ = (value * coordFactor for value in warpPosition)
             else:
                 # The Warp coordinates are written by pseudoSubtomograms2Star as wrpCoordinateX/Y/Z, or as
                 # rlnCoordinateX/Y/Z when the star file is generated for Warp/M
@@ -1069,6 +1115,12 @@ class Reader(ReaderTomo):
 
         # Keep the number of particles to compare sizes in case of subset
         outputSet.setNReParticles(self.dataTable.size())
+
+
+def _positionKey(tomoId, x, y, z) -> tuple:
+    """A coordinate's identity as a particles star keeps it: its tomogram and its position, to the precision the
+    star is written with."""
+    return str(tomoId), round(float(x), 2), round(float(y), 2), round(float(z), 2)
 
 
 def getProjMatrixList(tsStarFile: str, 

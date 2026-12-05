@@ -76,8 +76,6 @@ class ProtRelionTomoMotionCorr(ProtRelionTomoBase):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self.gainFn = None
-        self.defectsFn = None
 
     # -------------------------- DEFINE param functions -----------------------
     def _defineParams(self, form):
@@ -205,14 +203,9 @@ class ProtRelionTomoMotionCorr(ProtRelionTomoBase):
         makePath(framesPath)
         writer = convert50_tomo.Writer()
         writer.tsMSet2Star(self.inputTiltSeriesM.get(), self._getExtraPath())
-        # Convert the gain file to MRC if it is in another format, such as dm4
-        if self.gainFn:
-            gainFile = self.inputTiltSeriesM.get().getGain()
-            self.gainFn = self._convertCorrectionImage(gainFile)
-        # The same with the defects file
-        if self.defectsFn:
-            defectsFn = self.defectFile.get()
-            self.defectsFn = self._convertCorrectionImage(defectsFn)
+        # Convert the gain and defects files to MRC if they are in another format, such as dm4
+        self._getGainFile()
+        self._getDefectsFile()
 
     def correctMotionStep(self):
         nMpi = self.numberOfMpi.get()
@@ -294,12 +287,14 @@ class ProtRelionTomoMotionCorr(ProtRelionTomoBase):
         cmd += f'--patch_y {self.patchY.get()} '
         cmd += f'--group_frames {self.groupFrames.get()} '
         cmd += f'--bin_factor {self.binningFactor.get()} '
-        if self.gainFn:
-            cmd += f'--gainref {self.gainFile} '
+        gainFile = self._getGainFile()
+        if gainFile:
+            cmd += f'--gainref {gainFile} '
             cmd += f'--gain_rot {self.gainRot.get()} '
             cmd += f'--gain_flip {self.gainFlip.get()} '
-        if self.defectsFn:
-            cmd += f'--defect_file {self.defectsFn.get()} '
+        defectsFile = self._getDefectsFile()
+        if defectsFile:
+            cmd += f'--defect_file {defectsFile} '
         cmd += f'--eer_grouping {self.eerFractionation.get()}'
         # EXTRA PARAMS
         cmd += self._genExtraParamsCmd()
@@ -355,8 +350,19 @@ class ProtRelionTomoMotionCorr(ProtRelionTomoBase):
     def _getGainMrcFName(self, inGainFileName):
         return self._getExtraPath(removeBaseExt(inGainFileName) + MRC)
 
+    def _getGainFile(self):
+        """ The gain of the input movies, as Relion reads it; None without one.
+        Worked out from the inputs every time, never kept from an earlier step: a Continue may start later. """
+        gain = self.inputTiltSeriesM.get().getGain()
+        return self._convertCorrectionImage(gain) if gain else None
+
+    def _getDefectsFile(self):
+        """ The defects file of the form, as Relion reads it; None without one. """
+        defects = self.defectFile.get()
+        return self._convertCorrectionImage(defects) if defects else None
+
     def _convertCorrectionImage(self, corrImgFn: str) -> str:
-        """ Reimplement to convert dm4 gain only. """
+        """ Reimplement to convert dm4 gain only. The path is absolute: Relion runs in the extra folder. """
         if corrImgFn.endswith(".dm4"):
             # Get final correction image file
             finalName = self._getExtraPath(replaceBaseExt(corrImgFn, "mrc"))
@@ -367,4 +373,4 @@ class ProtRelionTomoMotionCorr(ProtRelionTomoBase):
 
             return abspath(finalName)
         else:
-            return corrImgFn
+            return abspath(corrImgFn)

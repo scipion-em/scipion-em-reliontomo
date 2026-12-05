@@ -342,8 +342,8 @@ class ProtRelionRefineBase(ProtRelionTomoBase):
         is2D = inParticles.are2dStacks()
         partDims = _getDims(inParticles, is2D)
 
-        # 1. Check Reference Volume
-        if not self.doResizeRef.get():
+        # 1. Check Reference Volume. Only RELION 5 can resize it (doResizeRef exists only then)
+        if not (IS_RELION_50 and self.doResizeRef.get()):
             refVolume = self.referenceVolume.get()
             if abs(inParticlesSRate - refVolume.getSamplingRate()) >= sRateTol:
                 errorMsg.append(f'The introduced particles and the reference volume must have the same sampling rate:\n'

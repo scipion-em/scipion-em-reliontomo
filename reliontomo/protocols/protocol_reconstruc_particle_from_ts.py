@@ -73,6 +73,7 @@ class ProtRelionReconstructParticle(ProtRelionMakePseudoSubtomoAndRecParticleBas
                            'omitted, the reconstruction will use a heuristic to prevent divisions by excessively '
                            'small numbers. Please note that using a low (even though realistic) SNR might wash out the '
                            'higher frequencies, which could make the map unsuitable to be used for further refinement.')
+        self._insertMemoryLimitParam(form)
         self._defineExtraParams(form)
 
     # -------------------------- INSERT steps functions -----------------------
@@ -85,13 +86,8 @@ class ProtRelionReconstructParticle(ProtRelionMakePseudoSubtomoAndRecParticleBas
 
     # -------------------------- STEPS functions ------------------------------
     def relionReconstructParticle(self):
-        cmd = self._genRecParticleCmd()
-        try:
-            Plugin.runRelionTomo(self, 'relion_tomo_reconstruct_particle_mpi', cmd, numberOfMpi=self.numberOfMpi.get())
-        except:
-            # The --mem argument should also be set using around 80-90% to keep a safety margin
-            Plugin.runRelionTomo(self, 'relion_tomo_reconstruct_particle_mpi', cmd + '--mem 50 ',
-                                 numberOfMpi=self.numberOfMpi.get())
+        Plugin.runRelionTomo(self, 'relion_tomo_reconstruct_particle_mpi', self._genRecParticleCmd(),
+                             numberOfMpi=self.numberOfMpi.get())
 
     def relionTomoMaskReference(self):
         Plugin.runRelionTomo(self, 'relion_tomo_make_reference', self._genTomoMaskRefCmd(),
@@ -151,6 +147,7 @@ class ProtRelionReconstructParticle(ProtRelionMakePseudoSubtomoAndRecParticleBas
         #        available.
         cmd += '--j_out %i ' % self.binThreads.get()
         cmd += '--j_in %i ' % 1
+        cmd += self._genMemoryLimitCmd() + ' '
         if self.snrWiener.get() > 0:
             cmd += '--SNR %.2f ' % self.snrWiener.get()
         return cmd

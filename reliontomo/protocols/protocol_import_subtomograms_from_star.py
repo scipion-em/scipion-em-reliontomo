@@ -23,9 +23,8 @@
 # *
 # **************************************************************************
 from enum import Enum
-from os import mkdir
 from os.path import exists
-from pyworkflow.utils import getParentFolder
+from pyworkflow.utils import makePath, getParentFolder
 from reliontomo.constants import SUBTOMO_NAME, FILE_NOT_FOUND, PSUBTOMOS_SQLITE
 from reliontomo.convert import createReaderTomo
 from reliontomo.objects import RelionSetOfPseudoSubtomograms
@@ -55,8 +54,9 @@ class ProtImportSubtomogramsFromStar(ProtBaseImportFromStar):
 
     def _initialize(self):
         super()._initialize()
-        # Generate the firectoy in which the linked subtomograms pointed from the star file will be stored
-        mkdir(self._getExtraPath(SUBTOMOGRAMS_DIR))
+        # Generate the directory in which the linked subtomograms pointed from the star file will be stored.
+        # It already exists when the run continues
+        makePath(self._getExtraPath(SUBTOMOGRAMS_DIR))
 
     def _importStep(self):
         precedentsSet = self.inTomos.get()
